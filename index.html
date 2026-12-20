@@ -26,7 +26,7 @@ main{display:flex;gap:18px;padding:0 max(18px,calc((100% - 1280px)/2)) 48px;alig
 #cal{flex:1;min-width:0}
 .nav{display:flex;align-items:center;gap:8px;margin-bottom:8px}.nav h2{flex:1;font-size:26px}
 .g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-.dn{color:var(--mu);font-size:13px;text-align:center;padding:4px 0;font-weight:700}.dh{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;position:sticky;top:0;background:var(--bg);z-index:2;padding-bottom:4px;border-bottom:2px solid var(--ln);margin-bottom:4px}#g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.mo{color:var(--gd);font-size:13px}.d.m1{background-color:color-mix(in srgb,var(--pn) 90%,var(--gd))}.d.past{opacity:.6;background-image:linear-gradient(to top right,transparent calc(50% - 1px),var(--mu) calc(50% - 1px),var(--mu) calc(50% + 1px),transparent calc(50% + 1px))}.d.past .n{text-decoration:line-through}.d.today{opacity:1}.tb{background:var(--gd);color:var(--gt);border-radius:10px;padding:0 7px;margin-right:4px;font-size:11px}.p small{display:block}
+.dn{color:var(--mu);font-size:13px;text-align:center;padding:4px 0;font-weight:700}.dh{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;position:sticky;top:0;background:var(--bg);z-index:2;padding-bottom:4px;border-bottom:2px solid var(--ln);margin-bottom:4px}#g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.mo{color:var(--gd);font-size:13px}.d.m1{background-color:color-mix(in srgb,var(--pn) 90%,var(--gd))}.d.we{border-width:3px}.d.past{opacity:.6;background-image:linear-gradient(to top right,transparent calc(50% - 1px),var(--mu) calc(50% - 1px),var(--mu) calc(50% + 1px),transparent calc(50% + 1px))}.d.past .n{text-decoration:line-through}.d.today{opacity:1}.tb{background:var(--gd);color:var(--gt);border-radius:10px;padding:0 7px;margin-right:4px;font-size:11px}.p small{display:block}
 .d{min-height:104px;border:2px solid var(--ln);background:var(--pn);border-radius:6px;padding:4px;cursor:pointer;overflow:hidden}
 .d:hover,.d.over{border-color:var(--gd)}.d.out{opacity:.45}
 .d .n{font-size:12px;color:var(--mu);font-weight:700}.d.today{border:4px solid var(--gd);background-color:color-mix(in srgb,var(--gd) 20%,var(--pn))}.d.today .n{color:var(--tx);font-size:14px}
@@ -111,6 +111,8 @@ const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new T
 const mentor=()=>role==='mentor';
 const hm=m=>{const h=Math.floor(m/60)%24,x=m%60,ap=h>=12?'pm':'am';return (h%12||12)+(x?':'+p2(x):'')+ap};
 const mins=t=>{const [h,m]=(t||'16:00').split(':');return +h*60+ +m};
+const durOf=(a,b)=>{const d=(mins(b)-mins(a))/60;return d>0?d:.5};
+const tstr=m=>{m=Math.round(m)%1440;return p2(Math.floor(m/60))+':'+p2(m%60)};
 
 function eventsOn(ds){
   const dow=new Date(ds+'T00:00').getDay(),out=[];
@@ -169,7 +171,7 @@ function weeks(st,n){
   for(let i=0,d=new Date(st);i<n*7;i++,d.setDate(d.getDate()+1)){
     const ds=ymd(d),as=S.assigns.filter(a=>a.date===ds),cls=ds<t?'past':ds===t?'today':'';
     const lab=d.getDate()===1?`<span class="mo">${d.toLocaleDateString(undefined,{month:'short'})} 1</span>`:d.getDate();
-    h+=`<div class="d m${d.getMonth()%2} ${cls}" data-d="${ds}" tabindex="0" role="button" aria-label="${d.toDateString()}"><div class="n">${ds===t?'<span class="tb">Today</span>':''}${lab}</div>${eventsOn(ds).map(e=>`<div class="c ${e.type}" style="min-height:${e.tot?30:Math.min(22+e.dur*9,88)}px" title="${esc(e.title)}">${e.tot?esc(e.title)+' · day '+e.day+'/'+e.tot:hm(mins(e.start))+' '+esc(e.title)}</div>`).join('')}
+    h+=`<div class="d m${d.getMonth()%2} ${cls} ${d.getDay()%6===0?'we':''}" data-d="${ds}" tabindex="0" role="button" aria-label="${d.toDateString()}"><div class="n">${ds===t?'<span class="tb">Today</span>':''}${lab}</div>${eventsOn(ds).map(e=>`<div class="c ${e.type}" style="min-height:${e.tot?30:Math.min(22+e.dur*9,88)}px" title="${esc(e.title)}">${e.tot?esc(e.title)+' · day '+e.day+'/'+e.tot:hm(mins(e.start))+'–'+hm(mins(e.start)+e.dur*60)+' '+esc(e.title)}</div>`).join('')}
     ${as.map(a=>{const pr=S.projects.find(x=>x.id===a.pid);return pr?`<div class="t">🔧 ${esc(pr.name)}</div>`:''}).join('')}</div>`;
   }
   return h;
@@ -180,38 +182,44 @@ function openProj(id){
   dl.showModal();$('#cl').onclick=()=>dl.close();
   $('#js').onclick=()=>{x.name=$('#jn').value.trim()||x.name;x.who=$('#jw').value.trim();x.task=$('#jt').value.trim();dl.close();save()};
 }
-function openDay(ds){
+function openDay(ds,eid){
   const d=new Date(ds+'T00:00'),dl=$('#dlg'),evs=eventsOn(ds),as=S.assigns.filter(a=>a.date===ds);
+  const ed=eid?evs.find(e=>e.id===eid):null,v=(k,f)=>ed&&ed[k]!=null?esc(ed[k]):f;
   dl.innerHTML=`<h2>${d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h2>
   ${evs.map(e=>`<div class="ev ${e.type}"><strong>${esc(e.title)}</strong> <span class="em">${TY[e.type]}</span>
-   <small>${e.tot?'Day '+e.day+' of '+e.tot+' ('+e.date+' to '+e.end+')':hm(mins(e.start))+' to '+hm(mins(e.start)+e.dur*60)+' ('+e.dur+' hr)'}${e.sup?'\nSupervisor: '+esc(e.sup):''}${e.desc?'\n'+esc(e.desc):''}</small>
-   ${mentor()&&!e.rec&&!e.auto?`<button data-del="${e.id}">Delete</button>`:''}${e.rec&&mentor()?`<small>Repeats weekly. Change it under Regular meets.</small><button data-cx="1">Cancel this day's meeting</button>`:''}</div>`).join('')||'<p class="em">Nothing planned this day.</p>'}
+   <small>${e.tot?'Day '+e.day+' of '+e.tot+' ('+e.date+' to '+e.end+')':hm(mins(e.start))+' to '+hm(mins(e.start)+e.dur*60)}${e.sup?'\nSupervisor: '+esc(e.sup):''}${e.desc?'\n'+esc(e.desc):''}</small>
+   ${mentor()&&!e.auto?`<button data-ed="${e.id}">Edit</button> `:''}${mentor()&&!e.rec&&!e.auto?`<button data-del="${e.id}">Delete</button>`:''}${e.rec&&mentor()?`<small>Repeats weekly. Change it under Regular meets.</small><button data-cx="1">Cancel this day's meeting</button>`:''}</div>`).join('')||'<p class="em">Nothing planned this day.</p>'}
   ${mentor()&&S.skip.includes(ds)&&S.recur.some(r=>r.dow===d.getDay())?'<p class="em">The regular meeting is cancelled this day. <button id="rs2">Restore it</button></p>':''}
   ${as.length?'<h3>Projects planned</h3>'+as.map(a=>{const x=S.projects.find(q=>q.id===a.pid);return x?`<div class="p"><span>🔧 <b>${esc(x.name)}</b>${x.who?' · '+esc(x.who):''}${x.task?'<small class="em">'+esc(x.task)+'</small>':''}</span>${mentor()?`<button data-un="${a.pid}">✕</button>`:''}</div>`:''}).join(''):''}
-  ${mentor()?`<h3>Add to this day</h3>
-  <label>Title</label><input id="et" maxlength="60">
+  ${mentor()?`<h3>${ed?'Edit this '+TY[ed.type].toLowerCase():'Add to this day'}</h3>${ed&&ed.rec?'<p class="em">This changes only this day. To change every week, use Regular meets.</p>':''}
+  <label>Title</label><input id="et" maxlength="60" value="${v('title','')}">
   <div class="row"><div><label>Type</label><select id="ety"><option value="meet">Meeting</option><option value="event">Event</option><option value="comp">Competition</option><option value="kick">Kickoff</option></select></div>
-  <div><label>Start</label><input id="es" type="time" value="16:00"></div><div><label>Hours</label><input id="eh" type="number" min=".5" max="24" step=".5" value="2"></div></div>
-  <label>Last day (leave empty for one day; use for multi-day competitions)</label><input id="ee" type="date" min="${ds}"><label>Supervisor</label><input id="esu" maxlength="60"><label>What we are doing</label><textarea id="ed" rows="3" maxlength="400"></textarea>
-  <p><button class="gold" id="ea">Add</button></p>`:''}
+  <div><label>Start</label><input id="es" type="time" value="${v('start','16:00')}"></div><div><label>End</label><input id="eend" type="time" value="${ed?tstr(mins(ed.start)+ed.dur*60):'18:00'}"></div></div>
+  <label>Date</label><input id="edt" type="date" value="${ed?ed.date:ds}"><label>Last day (leave empty for one day; use for multi-day competitions)</label><input id="ee" type="date" value="${v('end','')}"><label>Supervisor</label><input id="esu" maxlength="60" value="${v('sup','')}"><label>What we are doing</label><textarea id="ed" rows="3" maxlength="400">${v('desc','')}</textarea>
+  <p><button class="gold" id="ea">${ed?'Save changes':'Add'}</button>${ed?' <button id="ce">Cancel edit</button>':''}</p>`:''}
   <p><button id="cl">Close</button></p>`;
   dl.showModal();$('#cl').onclick=()=>dl.close();
+  dl.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>openDay(ds,b.dataset.ed));
+  if(ed)$('#ety').value=ed.type;
+  const ce=$('#ce');if(ce)ce.onclick=()=>openDay(ds);
   dl.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{S.events=S.events.filter(e=>e.id!==b.dataset.del);save();openDay(ds)});
   dl.querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>{S.assigns=S.assigns.filter(a=>!(a.date===ds&&a.pid===b.dataset.un));save();openDay(ds)});
   dl.querySelectorAll('[data-cx]').forEach(b=>b.onclick=()=>{S.skip.push(ds);save();openDay(ds)});
   const rb=$('#rs2');if(rb)rb.onclick=()=>{S.skip=S.skip.filter(x=>x!==ds);save();openDay(ds)};
   if(mentor())$('#ea').onclick=()=>{
-    const t=$('#et').value.trim()||TY[$('#ety').value];
-    S.events.push({id:uid(),date:ds,title:t,type:$('#ety').value,start:$('#es').value||'16:00',dur:Math.max(.5,+$('#eh').value||1),sup:$('#esu').value.trim(),desc:$('#ed').value.trim(),end:($('#ee').value>ds?$('#ee').value:'')});
-    save();openDay(ds);
+    const t=$('#et').value.trim()||TY[$('#ety').value],nd=$('#edt').value||ds,st=$('#es').value||'16:00';
+    const o={date:nd,title:t,type:$('#ety').value,start:st,dur:durOf(st,$('#eend').value),sup:$('#esu').value.trim(),desc:$('#ed').value.trim(),end:($('#ee').value>nd?$('#ee').value:'')};
+    if(ed&&!ed.rec)Object.assign(S.events.find(e=>e.id===ed.id),o);
+    else{S.events.push({id:uid(),...o});if(ed&&ed.rec&&!S.skip.includes(ds))S.skip.push(ds)}
+    save();openDay(nd);
   };
 }
 
 function openReg(){
   const dl=$('#dlg'),r=dw=>S.recur.find(x=>x.dow===dw),f=S.recur[0]||{};
-  dl.innerHTML=`<h2>Regular meets</h2><p class="em">Checked days repeat every week.</p>
+  dl.innerHTML=`<h2>Regular meets</h2><p class="em">Checked days repeat every week. Pick a start and end time for each.</p>
   ${DAYS.map((n,i)=>`<div class="row" style="align-items:center"><label style="margin:0;flex:.8"><input type="checkbox" style="width:auto" data-c="${i}" ${r(i)?'checked':''}> ${n}</label>
-  <input type="time" data-s="${i}" value="${r(i)?.start||'16:00'}" aria-label="${n} start"><input type="number" min=".5" max="12" step=".5" data-h="${i}" value="${r(i)?.dur||2}" aria-label="${n} hours"></div>`).join('')}
+  <input type="time" data-s="${i}" value="${r(i)?.start||'16:00'}" aria-label="${n} start"><input type="time" data-h="${i}" value="${r(i)?tstr(mins(r(i).start)+r(i).dur*60):'18:00'}" aria-label="${n} end"></div>`).join('')}
   <label>Title</label><input id="rt" value="${esc(f.title||'Team meeting')}"><label>Supervisor</label><input id="rs" value="${esc(f.sup||'')}">
   <label>What we usually do</label><textarea id="rd" rows="2">${esc(f.desc||'')}</textarea>
   <label>Kickoff date (check the official date)</label><input id="rk" type="date" value="${S.kick||''}">
@@ -219,7 +227,7 @@ function openReg(){
   dl.showModal();$('#cl').onclick=()=>dl.close();
   $('#rall').onclick=()=>{if(confirm('Remove all regular meets? Events you added yourself stay.')){S.recur=[];dl.close();save()}};
   $('#rsv').onclick=()=>{
-    S.recur=DAYS.map((_,i)=>i).filter(i=>dl.querySelector(`[data-c="${i}"]`).checked).map(i=>({dow:i,start:dl.querySelector(`[data-s="${i}"]`).value||'16:00',dur:+dl.querySelector(`[data-h="${i}"]`).value||2,title:$('#rt').value.trim()||'Team meeting',sup:$('#rs').value.trim(),desc:$('#rd').value.trim()}));
+    S.recur=DAYS.map((_,i)=>i).filter(i=>dl.querySelector(`[data-c="${i}"]`).checked).map(i=>({dow:i,start:dl.querySelector(`[data-s="${i}"]`).value||'16:00',dur:durOf(dl.querySelector(`[data-s="${i}"]`).value,dl.querySelector(`[data-h="${i}"]`).value),title:$('#rt').value.trim()||'Team meeting',sup:$('#rs').value.trim(),desc:$('#rd').value.trim()}));
     S.kick=$('#rk').value;dl.close();save();
   };
 }
