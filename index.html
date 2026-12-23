@@ -38,7 +38,6 @@ aside.hide{display:none}aside h3{font-size:18px;color:var(--gd);margin:12px 0 6p
 .add{display:flex;flex-direction:column;gap:6px}
 .p{display:flex;gap:6px;align-items:center;border:2px solid var(--ln);border-radius:6px;padding:5px 8px;margin-bottom:5px;background:var(--bg)}
 .p span{flex:1;overflow-wrap:anywhere}.p[draggable=true]{cursor:grab}.p button{padding:0 7px}
-.done span{text-decoration:line-through;color:var(--mu)}
 .em{color:var(--mu);font-size:13px}
 dialog{background:var(--bg);color:var(--tx);border:2px solid var(--gd);border-radius:10px;width:min(520px,94vw);padding:16px}
 dialog::backdrop{background:rgba(0,0,0,.6)}
@@ -50,7 +49,20 @@ dialog input,dialog select,dialog textarea{width:100%}
 .ev small{color:var(--mu);display:block;white-space:pre-wrap}
 #login{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:9}
 #login img{height:150px}#login input{width:260px;text-align:center}#err{color:var(--cp);min-height:20px}
-@media(max-width:860px){main{flex-direction:column}aside{width:100%;position:static}.d{min-height:70px}.c{font-size:10px}}
+body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header,.bar{flex:none}
+main{flex:1;min-height:0;align-items:stretch;padding-bottom:12px}
+#cal,aside{overflow-y:auto;overscroll-behavior:contain;min-height:0}
+#cal{padding-right:6px}
+aside{width:340px;position:static}
+.top{position:sticky;top:0;z-index:2;background:var(--bg)}.top .dh{position:static}.top .nav{flex-wrap:wrap;margin:0;padding-bottom:8px}.top .nav h2{font-size:22px;min-width:220px}
+button:disabled{opacity:.4;cursor:default;border-color:var(--ln)}
+.add textarea{resize:vertical;min-height:96px}dialog textarea{resize:vertical}
+.p.card{flex-direction:column;align-items:stretch;gap:4px;padding:8px 10px}
+.card .acts{display:flex;gap:6px;justify-content:flex-end}
+.fmt{font-size:13px;overflow-wrap:anywhere}.fmt ul{margin:4px 0;padding-left:20px}.fmt li{margin:2px 0}.fmt p{margin:4px 0}
+.done b,.done .fmt{text-decoration:line-through;color:var(--mu)}
+@media(max-width:860px){body{height:auto;display:block;overflow:auto}main{flex-direction:column}#cal{flex:none;width:100%;height:80vh;height:80dvh}aside{width:100%;max-height:75vh;max-height:75dvh}.d{min-height:70px}.c{font-size:10px}}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:o .15s}@keyframes o{from{opacity:0;transform:translateY(6px)}}}
 </style>
 </head>
@@ -80,7 +92,7 @@ dialog input,dialog select,dialog textarea{width:100%}
   <section id="cal"></section>
   <aside id="side">
     <h2>Projects</h2>
-    <div class="add"><input id="pn" placeholder="Project name" maxlength="60"><input id="pwho" placeholder="Who is working on it" maxlength="80"><input id="ptask" placeholder="What they are working on" maxlength="300"><button class="gold" id="pa">Add project</button></div>
+    <div class="add"><input id="pn" placeholder="Project name" maxlength="60"><input id="pwho" placeholder="Who is working on it" maxlength="80"><textarea id="ptask" rows="4" maxlength="2000" placeholder="What they are working on&#10;- start a line with a dash for a list"></textarea><button class="gold" id="pa">Add project</button></div>
     <p class="em" id="hint"></p>
     <h3>In progress</h3><div id="pl"></div>
     <h3>Finished</h3><div id="fl"></div>
@@ -143,6 +155,31 @@ const mins=t=>{const [h,m]=(t||'16:00').split(':');return +h*60+ +m};
 const durOf=(a,b)=>{const d=(mins(b)-mins(a))/60;return d>0?d:.5};
 const tstr=m=>{m=Math.round(m)%1440;return p2(Math.floor(m/60))+':'+p2(m%60)};
 
+// Lines starting with a dash show as a list
+function fmt(t){
+  let out='',open=false;
+  const close=()=>{if(open){out+='</ul>';open=false}};
+  String(t||'').split('\n').forEach(line=>{
+    const m=line.match(/^\s*-\s*(.*)$/);
+    if(m){if(!open){out+='<ul>';open=true}out+='<li>'+esc(m[1])+'</li>'}
+    else{close();if(line.trim())out+='<p>'+esc(line)+'</p>'}
+  });
+  close();return out?'<div class="fmt">'+out+'</div>':'';
+}
+// Enter starts the next dash line; Enter on an empty dash ends the list
+function setupEditor(id){
+  const ta=$('#'+id);
+  ta.onkeydown=ev=>{
+    if(ev.key!=='Enter'||ev.shiftKey||ev.isComposing||ta.selectionStart!==ta.selectionEnd)return;
+    const s=ta.selectionStart,a=ta.value.lastIndexOf('\n',s-1)+1;
+    const m=ta.value.slice(a,s).match(/^\s*-\s*(.*)$/);
+    if(!m)return;
+    ev.preventDefault();
+    if(!m[1].trim())ta.setRangeText('',a,s,'end');
+    else ta.setRangeText('\n- ',s,s,'end');
+  };
+}
+
 function eventsOn(ds){
   const dow=new Date(ds+'T00:00').getDay(),out=[];
   const T=x=>new Date(x+'T00:00');
@@ -176,16 +213,20 @@ function render(){
   <div class="up"><strong>Coming up</strong>${up.slice(0,4).map(e=>`<div><span class="c ${e.type}" style="margin:2px 0">${TY[e.type]}</span>${esc(e.title)}<span class="em">${e.d.toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span></div>`).join('')||'<div class="em">Nothing scheduled yet.</div>'}</div>`;
   const wk=new Date();wk.setHours(0,0,0,0);wk.setDate(wk.getDate()-((wk.getDay()+6)%7)-back*7);
   const end=new Date(wk);end.setDate(end.getDate()+(back+ahead)*7);
-  $('#cal').innerHTML=`<div class="nav"><h2>Today is ${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h2>
-  <button id="eb">Earlier weeks</button><button id="td" class="gold">Jump to today</button></div>
-  <div class="dh">${HDR.map(d=>`<div class="dn">${d}</div>`).join('')}</div><div id="g">${weeks(wk,back+ahead)}</div><div id="sn"></div>`;
-  $('#td').onclick=()=>document.querySelector('.d.today').scrollIntoView({behavior:'smooth',block:'center'});
-  $('#eb').onclick=()=>{back+=4;render();$('#cal').scrollIntoView()};
+  const cal_=$('#cal'),keep=cal_.scrollTop;
+  cal_.innerHTML=`<div class="top"><div class="nav"><h2>Today is ${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h2>
+  <span class="em">${back?back+' past week'+(back>1?'s':'')+' shown':''}</span>
+  <button id="eb">▲ Show older week</button><button id="hb" ${back?'':'disabled'}>▼ Hide older week</button><button id="td" class="gold">Jump to today</button></div>
+  <div class="dh">${HDR.map(d=>`<div class="dn">${d}</div>`).join('')}</div></div><div id="g">${weeks(wk,back+ahead)}</div><div id="sn"></div>`;
+  cal_.scrollTop=keep;
+  $('#td').onclick=()=>{const t=cal_.querySelector('.d.today');cal_.scrollTo({top:cal_.scrollTop+t.getBoundingClientRect().top-cal_.getBoundingClientRect().top-cal_.querySelector('.top').offsetHeight-4,behavior:'smooth'})};
+  $('#eb').onclick=()=>{back++;render();cal_.scrollTop=0};
+  $('#hb').onclick=()=>{if(back){back--;render();cal_.scrollTop=0}};
   if(window.IO)IO.disconnect();
   window.IO=new IntersectionObserver(en=>{if(en[0].isIntersecting){$('#g').insertAdjacentHTML('beforeend',weeks(end,8));end.setDate(end.getDate()+56);ahead+=8}});
   IO.observe($('#sn'));
-  const pj=(list,done)=>list.length?list.map(x=>`<div class="p ${done?'done':''}" ${mentor()&&!done?'draggable="true"':''} data-p="${x.id}"><span><b>${esc(x.name)}</b>${x.who?`<small class="em">👥 ${esc(x.who)}</small>`:''}${x.task?`<small class="em">${esc(x.task)}</small>`:''}</span>
-    ${mentor()?`<button data-t="${x.id}" title="${done?'Move back to in progress':'Mark finished'}">${done?'↶':'✓'}</button><button data-e="${x.id}" title="Edit" aria-label="Edit ${esc(x.name)}">✎</button><button data-x="${x.id}" title="Remove" aria-label="Remove ${esc(x.name)}">✕</button>`:''}</div>`).join(''):'<div class="em">None yet.</div>';
+  const pj=(list,done)=>list.length?list.map(x=>`<div class="p card ${done?'done':''}" ${mentor()&&!done?'draggable="true"':''} data-p="${x.id}"><b>${esc(x.name)}</b>${x.who?`<small class="em">👥 ${esc(x.who)}</small>`:''}${fmt(x.task)}
+    ${mentor()?`<div class="acts"><button data-t="${x.id}" title="${done?'Move back to in progress':'Mark finished'}">${done?'↶':'✓'}</button><button data-e="${x.id}" title="Edit" aria-label="Edit ${esc(x.name)}">✎</button><button data-x="${x.id}" title="Remove" aria-label="Remove ${esc(x.name)}">✕</button></div>`:''}</div>`).join(''):'<div class="em">None yet.</div>';
   $('#pl').innerHTML=pj(S.projects.filter(x=>!x.done),0);$('#fl').innerHTML=pj(S.projects.filter(x=>x.done),1);
   document.querySelectorAll('[data-p][draggable]').forEach(el=>el.ondragstart=e=>e.dataTransfer.setData('text',el.dataset.p));
   document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const x=S.projects.find(q=>q.id===b.dataset.t);x.done=!x.done;save()});
@@ -207,9 +248,10 @@ function weeks(st,n){
 }
 function openProj(id){
   const x=S.projects.find(q=>q.id===id),dl=$('#dlg');if(!x)return;
-  dl.innerHTML=`<h2>Edit project</h2><label>Project name</label><input id="jn" maxlength="60" value="${esc(x.name)}"><label>Who is working on it</label><input id="jw" maxlength="80" value="${esc(x.who||'')}"><label>What they are working on</label><textarea id="jt" rows="3" maxlength="300">${esc(x.task||'')}</textarea><p><button class="gold" id="js">Save</button> <button id="cl">Cancel</button></p>`;
-  dl.showModal();$('#cl').onclick=()=>dl.close();
-  $('#js').onclick=()=>{x.name=$('#jn').value.trim()||x.name;x.who=$('#jw').value.trim();x.task=$('#jt').value.trim();dl.close();save()};
+  dl.innerHTML=`<h2>Edit project</h2><label>Project name</label><input id="jn" maxlength="60" value="${esc(x.name)}"><label>Who is working on it</label><input id="jw" maxlength="80" value="${esc(x.who||'')}"><label>What they are working on</label><textarea id="jt" rows="8" maxlength="2000">${esc(x.task||'')}</textarea><p><button class="gold" id="js">Save</button> <button id="cl">Cancel</button></p>`;
+  dl.showModal();setupEditor('jt');$('#cl').onclick=()=>dl.close();
+  // look the project up again, in case a sync arrived while typing
+  $('#js').onclick=()=>{const y=S.projects.find(q=>q.id===id);if(y){y.name=$('#jn').value.trim()||y.name;y.who=$('#jw').value.trim();y.task=$('#jt').value.trim()}dl.close();save()};
 }
 function openDay(ds,eid){
   const d=new Date(ds+'T00:00'),dl=$('#dlg'),evs=eventsOn(ds),as=S.assigns.filter(a=>a.date===ds);
@@ -219,7 +261,7 @@ function openDay(ds,eid){
    <small>${e.tot?'Day '+e.day+' of '+e.tot+' ('+e.date+' to '+e.end+')':hm(mins(e.start))+' to '+hm(mins(e.start)+e.dur*60)}${e.sup?'\nSupervisor: '+esc(e.sup):''}${e.desc?'\n'+esc(e.desc):''}</small>
    ${mentor()&&!e.auto?`<button data-ed="${e.id}">Edit</button> `:''}${mentor()&&!e.rec&&!e.auto?`<button data-del="${e.id}">Delete</button>`:''}${e.rec&&mentor()?`<small>Repeats weekly. Change it under Regular meets.</small><button data-cx="1">Cancel this day's meeting</button>`:''}</div>`).join('')||'<p class="em">Nothing planned this day.</p>'}
   ${mentor()&&S.skip.includes(ds)&&S.recur.some(r=>r.dow===d.getDay())?'<p class="em">The regular meeting is cancelled this day. <button id="rs2">Restore it</button></p>':''}
-  ${as.length?'<h3>Projects planned</h3>'+as.map(a=>{const x=S.projects.find(q=>q.id===a.pid);return x?`<div class="p"><span>🔧 <b>${esc(x.name)}</b>${x.who?' · '+esc(x.who):''}${x.task?'<small class="em">'+esc(x.task)+'</small>':''}</span>${mentor()?`<button data-un="${a.pid}">✕</button>`:''}</div>`:''}).join(''):''}
+  ${as.length?'<h3>Projects planned</h3>'+as.map(a=>{const x=S.projects.find(q=>q.id===a.pid);return x?`<div class="p"><div style="flex:1;min-width:0">🔧 <b>${esc(x.name)}</b>${x.who?' · '+esc(x.who):''}${fmt(x.task)}</div>${mentor()?`<button data-un="${a.pid}">✕</button>`:''}</div>`:''}).join(''):''}
   ${mentor()?`<h3>${ed?'Edit this '+TY[ed.type].toLowerCase():'Add to this day'}</h3>${ed&&ed.rec?'<p class="em">This changes only this day. To change every week, use Regular meets.</p>':''}
   <label>Title</label><input id="et" maxlength="60" value="${v('title','')}">
   <div class="row"><div><label>Type</label><select id="ety"><option value="meet">Meeting</option><option value="event">Event</option><option value="comp">Competition</option><option value="kick">Kickoff</option></select></div>
@@ -300,7 +342,7 @@ cal.ondrop=e=>{const d=dayOf(e);if(!d)return;e.preventDefault();d.classList.remo
   if(mentor()&&pid&&!S.assigns.some(a=>a.date===ds&&a.pid===pid)){S.assigns.push({date:ds,pid});save()}};
 try{const t=localStorage.getItem('wbt');if(t)document.documentElement.dataset.theme=t;
   const r=sessionStorage.getItem('wbr');if(r){role=r;$('#login').hidden=true}}catch(e){}
-render();initFB();
+setupEditor('ptask');render();initFB();
 </script>
 </body>
 </html>
