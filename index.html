@@ -49,12 +49,10 @@ dialog input,dialog select,dialog textarea{width:100%}
 .ev small{color:var(--mu);display:block;white-space:pre-wrap}
 #login{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:9}
 #login img{height:150px}#login input{width:260px;text-align:center}#err{color:var(--cp);min-height:20px}
-body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
-header,.bar{flex:none}
-main{flex:1;min-height:0;align-items:stretch;padding-bottom:12px}
-#cal,aside{overflow-y:auto;overscroll-behavior:contain;min-height:0}
-#cal{padding-right:6px}
-aside{width:340px;position:static}
+aside{width:340px;position:static;align-self:stretch;border:0;background:none;padding:0}
+.box{border:2px solid var(--ln);background:var(--pn);border-radius:8px;padding:12px}
+.follow{position:sticky;top:8px;margin-top:12px;max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.follow::-webkit-scrollbar{display:none}.follow h3:first-child{margin-top:0}
 .top{position:sticky;top:0;z-index:2;background:var(--bg)}.top .dh{position:static}.top .nav{flex-wrap:wrap;margin:0;padding-bottom:8px}.top .nav h2{font-size:22px;min-width:220px}
 button:disabled{opacity:.4;cursor:default;border-color:var(--ln)}
 .add textarea{resize:vertical;min-height:96px}dialog textarea{resize:vertical}
@@ -62,8 +60,7 @@ button:disabled{opacity:.4;cursor:default;border-color:var(--ln)}
 .card .acts{display:flex;gap:6px;justify-content:flex-end}
 .fmt{font-size:13px;overflow-wrap:anywhere}.fmt ul{margin:4px 0;padding-left:20px}.fmt li{margin:2px 0}.fmt p{margin:4px 0}
 .done b,.done .fmt{text-decoration:line-through;color:var(--mu)}
-@media(max-width:860px){body{height:auto;display:block;overflow:auto}main{flex-direction:column}#cal{flex:none;width:100%;height:80vh;height:80dvh}aside{width:100%;max-height:75vh;max-height:75dvh}.d{min-height:70px}.c{font-size:10px}}
-@media(prefers-reduced-motion:no-preference){dialog[open]{animation:o .15s}@keyframes o{from{opacity:0;transform:translateY(6px)}}}
+@media(max-width:860px){main{flex-direction:column}aside{width:100%;order:-1}.follow{position:static;max-height:70vh}.d{min-height:70px}.c{font-size:10px}}
 </style>
 </head>
 <body>
@@ -91,11 +88,15 @@ button:disabled{opacity:.4;cursor:default;border-color:var(--ln)}
 <main>
   <section id="cal"></section>
   <aside id="side">
+    <div class="box">
     <h2>Projects</h2>
     <div class="add"><input id="pn" placeholder="Project name" maxlength="60"><input id="pwho" placeholder="Who is working on it" maxlength="80"><textarea id="ptask" rows="4" maxlength="2000" placeholder="What they are working on&#10;- start a line with a dash for a list"></textarea><button class="gold" id="pa">Add project</button></div>
     <p class="em" id="hint"></p>
+    </div>
+    <div class="box follow">
     <h3>In progress</h3><div id="pl"></div>
     <h3>Finished</h3><div id="fl"></div>
+    </div>
   </aside>
 </main>
 
@@ -213,15 +214,16 @@ function render(){
   <div class="up"><strong>Coming up</strong>${up.slice(0,4).map(e=>`<div><span class="c ${e.type}" style="margin:2px 0">${TY[e.type]}</span>${esc(e.title)}<span class="em">${e.d.toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span></div>`).join('')||'<div class="em">Nothing scheduled yet.</div>'}</div>`;
   const wk=new Date();wk.setHours(0,0,0,0);wk.setDate(wk.getDate()-((wk.getDay()+6)%7)-back*7);
   const end=new Date(wk);end.setDate(end.getDate()+(back+ahead)*7);
-  const cal_=$('#cal'),keep=cal_.scrollTop;
+  const cal_=$('#cal');
   cal_.innerHTML=`<div class="top"><div class="nav"><h2>Today is ${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h2>
   <span class="em">${back?back+' past week'+(back>1?'s':'')+' shown':''}</span>
   <button id="eb">▲ Show older week</button><button id="hb" ${back?'':'disabled'}>▼ Hide older week</button><button id="td" class="gold">Jump to today</button></div>
   <div class="dh">${HDR.map(d=>`<div class="dn">${d}</div>`).join('')}</div></div><div id="g">${weeks(wk,back+ahead)}</div><div id="sn"></div>`;
-  cal_.scrollTop=keep;
-  $('#td').onclick=()=>{const t=cal_.querySelector('.d.today');cal_.scrollTo({top:cal_.scrollTop+t.getBoundingClientRect().top-cal_.getBoundingClientRect().top-cal_.querySelector('.top').offsetHeight-4,behavior:'smooth'})};
-  $('#eb').onclick=()=>{back++;render();cal_.scrollTop=0};
-  $('#hb').onclick=()=>{if(back){back--;render();cal_.scrollTop=0}};
+  $('#td').onclick=()=>window.scrollBy({top:cal_.querySelector('.d.today').getBoundingClientRect().top-cal_.querySelector('.top').offsetHeight-4,behavior:'smooth'});
+  // after adding or hiding a week, keep the top of the calendar in view
+  const toTop=()=>{const y=cal_.getBoundingClientRect().top;if(y<0)window.scrollBy(0,y)};
+  $('#eb').onclick=()=>{back++;render();toTop()};
+  $('#hb').onclick=()=>{if(back){back--;render();toTop()}};
   if(window.IO)IO.disconnect();
   window.IO=new IntersectionObserver(en=>{if(en[0].isIntersecting){$('#g').insertAdjacentHTML('beforeend',weeks(end,8));end.setDate(end.getDate()+56);ahead+=8}});
   IO.observe($('#sn'));
@@ -231,7 +233,7 @@ function render(){
   document.querySelectorAll('[data-p][draggable]').forEach(el=>el.ondragstart=e=>e.dataTransfer.setData('text',el.dataset.p));
   document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const x=S.projects.find(q=>q.id===b.dataset.t);x.done=!x.done;save()});
   document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>openProj(b.dataset.e));document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{if(confirm('Remove this project?')){S.projects=S.projects.filter(q=>q.id!==b.dataset.x);S.assigns=S.assigns.filter(a=>a.pid!==b.dataset.x);save()}});
-  $('#hint').textContent=mentor()?'Drag an in-progress project onto a day to plan work on it.':'Students can add projects. Mentors plan and finish them.';
+  $('#hint').textContent=mentor()?'Click a day, or drag a project onto it, to plan work.':'Students can add projects. Mentors plan and finish them.';
   $('#reg').hidden=$('#data').hidden=$('#pws').hidden=!mentor();
   $('#who').textContent=role?(mentor()?'Mentor':'Student'):'';
 }
@@ -255,6 +257,7 @@ function openProj(id){
 }
 function openDay(ds,eid){
   const d=new Date(ds+'T00:00'),dl=$('#dlg'),evs=eventsOn(ds),as=S.assigns.filter(a=>a.date===ds);
+  const free=S.projects.filter(x=>!x.done&&!as.some(a=>a.pid===x.id));
   const ed=eid?evs.find(e=>e.id===eid):null,v=(k,f)=>ed&&ed[k]!=null?esc(ed[k]):f;
   dl.innerHTML=`<h2>${d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h2>
   ${evs.map(e=>`<div class="ev ${e.type}"><strong>${esc(e.title)}</strong> <span class="em">${TY[e.type]}</span>
@@ -262,6 +265,7 @@ function openDay(ds,eid){
    ${mentor()&&!e.auto?`<button data-ed="${e.id}">Edit</button> `:''}${mentor()&&!e.rec&&!e.auto?`<button data-del="${e.id}">Delete</button>`:''}${e.rec&&mentor()?`<small>Repeats weekly. Change it under Regular meets.</small><button data-cx="1">Cancel this day's meeting</button>`:''}</div>`).join('')||'<p class="em">Nothing planned this day.</p>'}
   ${mentor()&&S.skip.includes(ds)&&S.recur.some(r=>r.dow===d.getDay())?'<p class="em">The regular meeting is cancelled this day. <button id="rs2">Restore it</button></p>':''}
   ${as.length?'<h3>Projects planned</h3>'+as.map(a=>{const x=S.projects.find(q=>q.id===a.pid);return x?`<div class="p"><div style="flex:1;min-width:0">🔧 <b>${esc(x.name)}</b>${x.who?' · '+esc(x.who):''}${fmt(x.task)}</div>${mentor()?`<button data-un="${a.pid}">✕</button>`:''}</div>`:''}).join(''):''}
+  ${mentor()?`<h3>Add a project to this day</h3>${free.length?`<div class="row"><select id="dp" aria-label="Project" style="flex:1;min-width:0">${free.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select><button class="gold" id="dpa" style="flex:none">Add project</button></div>`:`<p class="em">${S.projects.some(x=>!x.done)?'All in-progress projects are already planned for this day.':'No in-progress projects yet. Create one in the Projects panel first.'}</p>`}`:''}
   ${mentor()?`<h3>${ed?'Edit this '+TY[ed.type].toLowerCase():'Add to this day'}</h3>${ed&&ed.rec?'<p class="em">This changes only this day. To change every week, use Regular meets.</p>':''}
   <label>Title</label><input id="et" maxlength="60" value="${v('title','')}">
   <div class="row"><div><label>Type</label><select id="ety"><option value="meet">Meeting</option><option value="event">Event</option><option value="comp">Competition</option><option value="kick">Kickoff</option></select></div>
@@ -276,6 +280,7 @@ function openDay(ds,eid){
   dl.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{S.events=S.events.filter(e=>e.id!==b.dataset.del);save();openDay(ds)});
   dl.querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>{S.assigns=S.assigns.filter(a=>!(a.date===ds&&a.pid===b.dataset.un));save();openDay(ds)});
   dl.querySelectorAll('[data-cx]').forEach(b=>b.onclick=()=>{S.skip.push(ds);save();openDay(ds)});
+  const dpa=$('#dpa');if(dpa)dpa.onclick=()=>{S.assigns.push({date:ds,pid:$('#dp').value});save();openDay(ds)};
   const rb=$('#rs2');if(rb)rb.onclick=()=>{S.skip=S.skip.filter(x=>x!==ds);save();openDay(ds)};
   if(mentor())$('#ea').onclick=()=>{
     const t=$('#et').value.trim()||TY[$('#ety').value],nd=$('#edt').value||ds,st=$('#es').value||'16:00';
