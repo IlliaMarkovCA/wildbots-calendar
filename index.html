@@ -49,18 +49,19 @@ dialog input,dialog select,dialog textarea{width:100%}
 .ev small{color:var(--mu);display:block;white-space:pre-wrap}
 #login{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:9}
 #login img{height:150px}#login input{width:260px;text-align:center}#err{color:var(--cp);min-height:20px}
-aside{width:340px;position:static;align-self:stretch;border:0;background:none;padding:0}
+aside{width:340px;position:sticky;top:16px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:none;border:0;background:none;padding:0}
+aside::-webkit-scrollbar{display:none}aside>.box{flex:none}
 .box{border:2px solid var(--ln);background:var(--pn);border-radius:8px;padding:12px}
-.follow{position:sticky;top:8px;margin-top:12px;max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+aside>.follow{flex:0 1 auto;min-height:160px;margin-top:12px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 .follow::-webkit-scrollbar{display:none}.follow h3:first-child{margin-top:0}
-.top{position:sticky;top:0;z-index:2;background:var(--bg)}.top .dh{position:static}.top .nav{flex-wrap:wrap;margin:0;padding-bottom:8px}.top .nav h2{font-size:22px;min-width:220px}
+.top{position:sticky;top:0;z-index:2;background:var(--bg);padding-top:16px}.top .dh{position:static}.top .nav{flex-wrap:wrap;margin:0;padding-bottom:8px}.top .nav h2{font-size:22px;min-width:220px}
 button:disabled{opacity:.4;cursor:default;border-color:var(--ln)}
-.add textarea{resize:vertical;min-height:96px}dialog textarea{resize:vertical}
+.add textarea{resize:vertical;min-height:72px}dialog textarea{resize:vertical}
 .p.card{flex-direction:column;align-items:stretch;gap:4px;padding:8px 10px}
 .card .acts{display:flex;gap:6px;justify-content:flex-end}
 .fmt{font-size:13px;overflow-wrap:anywhere}.fmt ul{margin:4px 0;padding-left:20px}.fmt li{margin:2px 0}.fmt p{margin:4px 0}
 .done b,.done .fmt{text-decoration:line-through;color:var(--mu)}
-@media(max-width:860px){main{flex-direction:column}aside{width:100%;order:-1}.follow{position:static;max-height:70vh}.d{min-height:70px}.c{font-size:10px}}
+@media(max-width:860px){main{flex-direction:column}aside{width:100%;order:-1;position:static;max-height:none}aside>.follow{max-height:70vh}.d{min-height:70px}.c{font-size:10px}}
 </style>
 </head>
 <body>
@@ -90,7 +91,7 @@ button:disabled{opacity:.4;cursor:default;border-color:var(--ln)}
   <aside id="side">
     <div class="box">
     <h2>Projects</h2>
-    <div class="add"><input id="pn" placeholder="Project name" maxlength="60"><input id="pwho" placeholder="Who is working on it" maxlength="80"><textarea id="ptask" rows="4" maxlength="2000" placeholder="What they are working on&#10;- start a line with a dash for a list"></textarea><button class="gold" id="pa">Add project</button></div>
+    <div class="add"><input id="pn" placeholder="Project name" maxlength="60"><input id="pwho" placeholder="Who is working on it" maxlength="80"><textarea id="ptask" rows="3" maxlength="2000" placeholder="What they are working on&#10;- start a line with a dash for a list"></textarea><button class="gold" id="pa">Add project</button></div>
     <p class="em" id="hint"></p>
     </div>
     <div class="box follow">
